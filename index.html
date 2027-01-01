@@ -556,7 +556,7 @@
   document.querySelectorAll('.brand,.studio,.edge-line').forEach(el => el.remove());
   document.querySelector('.stage').append(document.querySelector('.card'));
 </script> <script>
-  const API = 'DAN_LINK_EXEC';
+  const API = 'https://script.google.com/macros/s/AKfycbyGd-4VDEfZaBVIXxfLY2kD06MUxFRHyjtg3PeXTMNS2HeZZPPwSOvVoymBjuQ1JThmig/exec';
   const $ = id => document.getElementById(id);
   const say = t => $('msg').textContent = t;
   const load = () => { try { return JSON.parse(localStorage.getItem('users')) || {}; } catch { return {}; } };
