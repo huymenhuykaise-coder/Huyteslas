@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HCM Studio</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#ffffff1c;--card:#ffffff0d;--cyan:#52e0ee}
+body{margin:0;width:100dvw;height:100dvh;overflow:hidden;display:grid;gap:8px;padding:8px;color:#eef4ff;font-family:system-ui,sans-serif;
+  background:radial-gradient(circle at 0 0,#1d3a6e,transparent 55%),radial-gradient(circle at 100% 100%,#3b1d63,transparent 55%),#0b1020;
+  grid-template:"top zoom" auto "code view" minmax(0,1fr) "bar view" auto / minmax(0,1fr) minmax(0,2.4fr)}
+#top,#zoom{display:flex;align-items:center;gap:6px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;min-width:0}
+#top{grid-area:top}#zoom{grid-area:zoom}
+#lang{flex:1;min-width:0;padding:8px;font:600 13px system-ui;color:#fff;background:#16203a;border:0;border-radius:10px}
+#left{grid-area:code;display:flex;flex-direction:column;gap:6px;min-height:0}
+#code{flex:1;min-height:0;width:100%;resize:none;background:#070b16cc;color:#c9f3ff;border:1px solid var(--line);border-radius:14px;padding:10px;font:13px/1.55 ui-monospace,monospace;white-space:pre;tab-size:4;outline:0}
+#code:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #52e0ee33}
+#files{display:flex;gap:4px;overflow-x:auto;flex:none}
+#files button{flex:none;font-size:11px;padding:5px 8px}
+#view{grid-area:view;width:100%;height:100%;border:1px solid #52e0ee88;border-radius:16px;background:#000;box-shadow:0 0 24px #52e0ee33}
+#bar{grid-area:bar;display:grid;gap:6px}
+button{padding:8px 11px;border:1px solid var(--line);border-radius:10px;font:700 14px system-ui;background:#ffffff14;color:#fff;cursor:pointer}
+button:active{transform:scale(.96)}
+#run{background:linear-gradient(135deg,#22c55e,#0ea5a4)}
+#save{background:linear-gradient(135deg,#3b82f6,#7c3aed)}
+#z{flex:1;min-width:0;accent-color:var(--cyan)}
+#msg{font-size:12px;color:#9fb0d0;white-space:nowrap;max-width:35%;overflow:hidden;text-overflow:ellipsis}
+/* Điện thoại cầm dọc: tự xoay giao diện sang ngang (chạy cả Android lẫn iOS) */
+@media(orientation:portrait) and (max-width:900px){
+  html{overflow:hidden}
+  body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform-origin:0 0;transform:rotate(90deg)}
+}
+</style>
+</head>
+<body>
+<div id="top">
+  <select id="lang" aria-label="Ngôn ngữ">
+    <option value="js">JavaScript</option><option value="py">Python</option>
+    <option value="lua">Lua</option><option value="ts">TypeScript</option>
+  </select>
+  <button id="add">+ Tệp</button>
+  <input id="file" type="file" multiple hidden accept=".js,.py,.lua,.ts,.txt,image/*">
+</div>
+<div id="zoom">
+  <button id="back">Thoát</button>
+  <button id="out" aria-label="Thu nhỏ">−</button>
+  <input id="z" type="range" min="0.3" max="2" step="0.1" value="1" aria-label="Zoom">
+  <button id="in" aria-label="Phóng to">+</button>
+  <span id="msg" role="status"></span>
+</div>
+<div id="left"><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Nhập lệnh"></textarea><div id="files"></div></div>
+<iframe id="view" sandbox="allow-scripts" title="Màn hình game"></iframe>
+<div id="bar"><button id="save">Lưu</button><button id="run">▶ Chạy</button></div>
+<script>
+const user = localStorage.getItem('hcmUser');
+if (!user) location.replace('index.html');
+const $ = id => document.getElementById(id), KEY = 'hcmGame:' + user;
+
+const MAU = `// Nhân vật: dùng phím mũi tên hoặc nút trên màn hình
+const ban = taoVat(60, 60, 30, '#52e0ee');
+const xu = taoVat(250, 180, 20, 'gold');
+const tuong = taoVat(150, 40, 40, '#888');
+let diem = 0;
+
+moiKhung(() => {
+  const cu = { x: ban.x, y: ban.y };
+  if (phim.trai) ban.x -= 3;
+  if (phim.phai) ban.x += 3;
+  if (phim.len) ban.y -= 3;
+  if (phim.xuong) ban.y += 3;
+  if (cham(ban, tuong)) Object.assign(ban, cu);
+  if (cham(ban, xu)) {
+    diem++;
+    xu.x = Math.random() * (rong - 20);
+    xu.y = Math.random() * (cao - 20);
+  }
+  chu('Điểm: ' + diem, 10, 24);
+});`;
+
+// Phần máy chạy game, nằm trong khung riêng nên script không đụng được tài khoản
+async function may(lenh, lang, anh) {
+  const c = document.querySelector('canvas'), ctx = c.getContext('2d');
+  const loi = e => document.getElementById('loi').textContent = 'Lỗi: ' + (e.message || e);
+  onerror = m => loi(m);
+  const size = () => { c.width = innerWidth; c.height = innerHeight; window.rong = c.width; window.cao = c.height; };
+  size(); onresize = size;
+  const vats = [], vong = [], chus = [];
+  window.phim = { trai: false, phai: false, len: false, xuong: false };
+  const hinh = {};
+  for (const t in anh) { hinh[t] = new Image(); hinh[t].src = anh[t]; }
+  let z = 1;
+  onmessage = e => { if (typeof e.data === 'number') z = e.data; };
+  window.ctx = ctx;
+  window.taoVat = (x, y, co = 30, mau = 'white') => { const v = { x, y, co, mau }; vats.push(v); return v; };
+  window.xoaVat = v => { const i = vats.indexOf(v); if (i >= 0) vats.splice(i, 1); };
+  window.cham = (a, b) => a.x < b.x + b.co && a.x + a.co > b.x && a.y < b.y + b.co && a.y + a.co > b.y;
+  window.moiKhung = f => vong.push(f);
+  window.chu = (t, x, y) => chus.push([t, x, y]);
+  const map = { ArrowLeft: 'trai', ArrowRight: 'phai', ArrowUp: 'len', ArrowDown: 'xuong' };
+  onkeydown = e => { if (map[e.key]) phim[map[e.key]] = true; };
+  onkeyup = e => { if (map[e.key]) phim[map[e.key]] = false; };
+  document.querySelectorAll('button').forEach(b => {
+    b.onpointerdown = () => phim[b.dataset.p] = true;
+    b.onpointerup = b.onpointerleave = b.onpointercancel = () => phim[b.dataset.p] = false;
+  });
+  let hong = false;
+  (function ve() {
+    ctx.fillStyle = '#23402c'; ctx.fillRect(0, 0, c.width, c.height);
+    chus.length = 0;
+    // Zoom quanh giữa màn hình
+    ctx.setTransform(z, 0, 0, z, c.width / 2 * (1 - z), c.height / 2 * (1 - z));
+    if (!hong) try { vong.forEach(f => f()); } catch (e) { hong = true; loi(e); }
+    vats.forEach(v => { if (hinh[v.mau]) return ctx.drawImage(hinh[v.mau], v.x, v.y, v.co, v.co); ctx.fillStyle = v.mau; ctx.fillRect(v.x, v.y, v.co, v.co); });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#fff'; ctx.font = '16px Arial';
+    chus.forEach(a => ctx.fillText(...a));
+    requestAnimationFrame(ve);
+  })();
+
+  const tai = src => new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = () => fail(new Error('Không tải được, kiểm tra mạng'));
+    document.head.append(s);
+  });
+  const bao = document.getElementById('loi');
+  try {
+    if (lang === 'py') {
+      bao.textContent = 'Đang tải Python...';
+      await tai('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');
+      const py = await loadPyodide();
+      ['taoVat', 'xoaVat', 'cham', 'chu', 'phim', 'ctx', 'rong', 'cao'].forEach(n => py.globals.set(n, window[n]));
+      py.globals.set('moiKhung', f => vong.push(f.copy()));
+      bao.textContent = '';
+      await py.runPythonAsync(lenh);
+    } else if (lang === 'lua') {
+      bao.textContent = 'Đang tải Lua...';
+      await tai('https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js');
+      bao.textContent = '';
+      fengari.load(`local js = require "js"; local w = js.global
+        function taoVat(x, y, co, mau) return w:taoVat(x, y, co, mau) end
+        function xoaVat(v) w:xoaVat(v) end
+        function cham(a, b) return w:cham(a, b) end
+        function chu(t, x, y) w:chu(tostring(t), x, y) end
+        function moiKhung(f) w:moiKhung(function() f() end) end
+        phim, ctx, rong, cao = w.phim, w.ctx, w.rong, w.cao
+        ` + lenh)();
+    } else {
+      if (lang === 'ts') {
+        bao.textContent = 'Đang tải TypeScript...';
+        await tai('https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js');
+        lenh = Babel.transform(lenh, { presets: ['typescript'], filename: 'game.ts' }).code;
+        bao.textContent = '';
+      }
+      new Function(lenh)();
+    }
+  } catch (e) { loi(e); }
+}
+
+const PY = `ban = taoVat(60, 60, 30, '#52e0ee')
+xu = taoVat(250, 180, 20, 'gold')
+diem = 0
+
+def chay():
+    global diem
+    if phim.trai: ban.x -= 3
+    if phim.phai: ban.x += 3
+    if phim.len: ban.y -= 3
+    if phim.xuong: ban.y += 3
+    if cham(ban, xu):
+        diem += 1
+        xu.x = (xu.x + 97) % (rong - 20)
+        xu.y = (xu.y + 61) % (cao - 20)
+    chu(f"Điểm: {diem}", 10, 24)
+
+moiKhung(chay)`;
+const LUA = `local ban = taoVat(60, 60, 30, "#52e0ee")
+
+moiKhung(function()
+  if phim.trai then ban.x = ban.x - 3 end
+  if phim.phai then ban.x = ban.x + 3 end
+  if phim.len then ban.y = ban.y - 3 end
+  if phim.xuong then ban.y = ban.y + 3 end
+  chu("Lua đang chạy", 10, 24)
+end)`;
+const mau = { js: MAU, ts: MAU, py: PY, lua: LUA }, nhap = {};
+const khoa = l => l === 'js' ? KEY : KEY + ':' + l;
+let lang = 'js', anh = {};
+try { lang = localStorage.getItem(KEY + ':lang') || 'js'; anh = JSON.parse(localStorage.getItem(KEY + ':anh')) || {}; } catch {}
+const mo = l => { lang = l; $('lang').value = l; $('code').value = nhap[l] ?? localStorage.getItem(khoa(l)) ?? mau[l]; };
+const antoan = v => JSON.stringify(v).replace(/</g, '\\u003c');
+
+function veTep() {
+  $('files').replaceChildren(...Object.keys(anh).map(t => {
+    const b = document.createElement('button');
+    b.textContent = '🖼 ' + t + ' ✕';
+    b.onclick = () => { delete anh[t]; luuAnh(); veTep(); };
+    return b;
+  }));
+}
+function luuAnh() {
+  try { localStorage.setItem(KEY + ':anh', JSON.stringify(anh)); }
+  catch { $('msg').textContent = 'Bộ nhớ đầy, ảnh chưa được lưu.'; }
+}
+$('add').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  for (const f of e.target.files) {
+    if (f.type.startsWith('image/')) {
+      if (f.size > 500000) { $('msg').textContent = 'Ảnh phải dưới 500 KB.'; continue; }
+      const r = new FileReader();
+      r.onload = () => { anh[f.name] = r.result; luuAnh(); veTep(); $('msg').textContent = 'Đã thêm ảnh.'; };
+      r.readAsDataURL(f);
+    } else {
+      const duoi = f.name.split('.').pop().toLowerCase();
+      nhap[lang] = $('code').value;
+      if (mau[duoi]) mo(duoi);
+      $('code').value = await f.text();
+      $('msg').textContent = 'Đã mở ' + f.name;
+    }
+  }
+  e.target.value = '';
+};
+$('lang').onchange = e => { nhap[lang] = $('code').value; mo(e.target.value); };
+
+function chay() {
+  $('view').srcdoc = `<meta name="viewport" content="width=device-width">
+<style>body{margin:0;overflow:hidden;font-family:Arial;user-select:none;touch-action:none}
+#d{position:fixed;right:8px;bottom:8px;display:grid;grid-template:repeat(2,44px)/repeat(3,44px);gap:4px}
+button{border:0;border-radius:10px;background:#fff5;color:#fff;font-size:18px;touch-action:none}
+#loi{position:fixed;top:32px;left:10px;color:#ff8080}</style>
+<canvas></canvas><div id="loi"></div><div id="d">
+<button data-p="len" style="grid-area:1/2">▲</button><button data-p="trai" style="grid-area:2/1">◀</button>
+<button data-p="xuong" style="grid-area:2/2">▼</button><button data-p="phai" style="grid-area:2/3">▶</button></div>
+<script>(${may})(${antoan($('code').value)}, ${antoan(lang)}, ${antoan(anh)})<\/script>`;
+}
+
+mo(lang);
+veTep();
+$('run').onclick = () => { chay(); $('msg').textContent = 'Đang chạy.'; };
+$('save').onclick = () => {
+  try { localStorage.setItem(khoa(lang), $('code').value); localStorage.setItem(KEY + ':lang', lang); $('msg').textContent = 'Đã lưu.'; }
+  catch { $('msg').textContent = 'Không lưu được, bộ nhớ đầy.'; }
+};
+const guiZoom = () => $('view').contentWindow.postMessage(Number($('z').value), '*');
+$('z').oninput = guiZoom;
+$('view').onload = guiZoom;
+$('out').onclick = () => { $('z').stepDown(); guiZoom(); };
+$('in').onclick = () => { $('z').stepUp(); guiZoom(); };
+$('back').onclick = () => location.href = 'home.html';
+chay();
+</script>
+</body>
+</html>
