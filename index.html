@@ -620,7 +620,54 @@
     save(users); form.reset();
     show('login'); say('Đã đổi mật khẩu. Tên tài khoản: ' + name);
   };
-      </script>
+      </script> <style>
+@import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@800&display=swap");
+.robot{overflow:visible;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px #4ff3ff) drop-shadow(0 0 24px #00d4ff)}
+.logo{margin:0;font:800 2.6rem Orbitron,sans-serif;letter-spacing:.18em;text-shadow:0 0 8px #4ff3ff,0 0 20px #00d4ff}
+</style>
+<script>
+{
+  const img = document.querySelector('img[alt="HCM"]');
+  if (img) img.outerHTML = '<h1 class="logo">HCM</h1>';
+
+  const enter = name => {
+    sessionStorage.setItem('user', name);
+    location.href = 'home.html';
+  };
+
+  $('login').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements, users = load();
+    const name = f.user.value.trim().toLowerCase();
+    if (!Object.hasOwn(users, name) || users[name].pass !== await hash(f.pass.value))
+      return say('Sai tên tài khoản hoặc mật khẩu.');
+    enter(name);
+  };
+
+  $('reg').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements, users = load();
+    const email = f.email.value.trim().toLowerCase();
+    const name = f.user.value.trim().toLowerCase();
+    if (Object.hasOwn(users, name)) return say('Tên tài khoản đã có người dùng.');
+    if (Object.values(users).some(u => u.email === email)) return say('Gmail này đã đăng ký.');
+    if (!await codeOk(email, f.code.value)) return say('Mã xác thực không đúng.');
+    users[name] = { email, pass: await hash(f.pass.value) };
+    save(users);
+    enter(name);
+  };
+}
+</script> <style>
+@import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@800&display=swap");
+.robot{overflow:visible;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px #4ff3ff) drop-shadow(0 0 24px #00d4ff)}
+.logo{margin:0;font:800 2.6rem Orbitron,sans-serif;letter-spacing:.18em;text-shadow:0 0 8px #4ff3ff,0 0 20px #00d4ff}
+</style>
+<script>
+{
+  const img = document.querySelector('img[alt="HCM"]');
+  if (img) img.outerHTML = '<h1 class="logo">HCM</h1>';
+}
+</script>
 
 
 </body>
