@@ -509,5 +509,112 @@
       });
     })();
   </script> <img src="icon-192.png" alt="HCM" width="96" style="display:block;margin:16px auto;border-radius:20px">
+  <style>
+    /* Đăng nhập / đăng ký */
+    html, body { height:auto; min-height:100%; overflow:auto; }
+    .stage { width:100%; height:auto; min-height:100svh; overflow:visible; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; padding:24px 16px; }
+    .stage::before { inset:0; }
+    .stage .robot { position:static; transform:none; width:min(52vw,230px); }
+    .card { width:min(100%,360px); background:#fff; color:#0c2b4e; border-radius:20px; padding:20px; }
+    .tabs { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px; }
+    .card button { font:inherit; font-weight:700; border:0; border-radius:10px; padding:12px; cursor:pointer; background:#0763d9; color:#fff; }
+    .tabs button[aria-pressed="false"] { background:#e6eefb; color:#0c2b4e; }
+    .card form { display:grid; gap:10px; }
+    .card[hidden], .card [hidden] { display:none; }
+    .card input { font:inherit; font-size:16px; width:100%; min-width:0; padding:12px; border:1px solid #b7c8e2; border-radius:10px; background:#fff; color:#0c2b4e; }
+    .row { display:flex; gap:8px; } .row button { white-space:nowrap; }
+    .card button.link { background:none; color:#0763d9; font-weight:400; padding:4px; }
+    #msg { margin:12px 0 0; min-height:1.2em; text-align:center; font-size:.92rem; }
+</style>
+    <section class="card">
+      <div class="tabs">
+        <button type="button" id="tabLogin" aria-pressed="true">Đăng nhập</button>
+        <button type="button" id="tabReg" aria-pressed="false">Đăng ký</button>
+      </div>
+      <form id="login">
+        <input name="user" placeholder="Tên tài khoản" autocomplete="username" required>
+        <input name="pass" type="password" placeholder="Mật khẩu" autocomplete="current-password" required>
+        <button>Đăng nhập</button>
+        <button type="button" class="link" id="forgot">Quên mật khẩu?</button>
+      </form>
+      <form id="reg" hidden>
+        <div class="row"><input name="email" type="email" placeholder="Gmail" pattern=".+@gmail\.com" required><button type="button" class="send">Gửi mã</button></div>
+        <input name="code" inputmode="numeric" maxlength="6" placeholder="Mã xác thực" required>
+        <input name="user" placeholder="Tạo tên tài khoản" autocomplete="username" minlength="3" required>
+        <input name="pass" type="password" placeholder="Tạo mật khẩu (từ 6 ký tự)" autocomplete="new-password" minlength="6" required>
+        <button>Đăng ký</button>
+      </form>
+      <form id="reset" hidden>
+        <div class="row"><input name="email" type="email" placeholder="Gmail đã đăng ký" required><button type="button" class="send">Gửi mã</button></div>
+        <input name="code" inputmode="numeric" maxlength="6" placeholder="Mã xác thực" required>
+        <input name="pass" type="password" placeholder="Mật khẩu mới (từ 6 ký tự)" autocomplete="new-password" minlength="6" required>
+        <button>Đổi mật khẩu</button>
+      </form>
+      <p id="msg" role="status"></p>
+    </section>
+<script>
+  document.querySelectorAll('.brand,.studio,.edge-line').forEach(el => el.remove());
+  document.querySelector('.stage').append(document.querySelector('.card'));
+</script>
+<script>
+  // BẢN THỬ: tài khoản lưu trong trình duyệt của máy này.
+  const $ = id => document.getElementById(id);
+  const say = t => $('msg').textContent = t;
+  const load = () => { try { return JSON.parse(localStorage.getItem('users')) || {}; } catch { return {}; } };
+  const save = u => localStorage.setItem('users', JSON.stringify(u));
+  const hash = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('');
+  let pending = null;
+
+  function show(id) {
+    ['login', 'reg', 'reset'].forEach(f => $(f).hidden = f !== id);
+    $('tabLogin').setAttribute('aria-pressed', id !== 'reg');
+    $('tabReg').setAttribute('aria-pressed', id === 'reg');
+    say('');
+  }
+  $('tabLogin').onclick = () => show('login');
+  $('tabReg').onclick = () => show('reg');
+  $('forgot').onclick = () => show('reset');
+
+  document.querySelectorAll('.send').forEach(btn => btn.onclick = () => {
+    const input = btn.form.elements.email;
+    if (!input.value || !input.reportValidity()) return say('Hãy nhập Gmail hợp lệ.');
+    const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+    pending = { email: input.value.trim().toLowerCase(), code };
+    say('Bản thử, chưa gửi email. Mã của bạn: ' + code);
+  });
+
+  const codeOk = (email, code) => pending && pending.email === email && pending.code === code;
+
+  $('reg').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements, users = load();
+    const email = f.email.value.trim().toLowerCase(), name = f.user.value.trim().toLowerCase();
+    if (!codeOk(email, f.code.value)) return say('Mã xác thực không đúng. Hãy kiểm tra hoặc bấm Gửi mã.');
+    if (Object.hasOwn(users, name)) return say('Tên tài khoản đã có người dùng.');
+    if (Object.values(users).some(u => u.email === email)) return say('Gmail này đã đăng ký.');
+    users[name] = { email, pass: await hash(f.pass.value) };
+    save(users); pending = null; e.target.reset();
+    show('login'); say('Đăng ký thành công. Mời bạn đăng nhập.');
+  };
+
+  $('login').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements, users = load(), name = f.user.value.trim().toLowerCase();
+    const ok = Object.hasOwn(users, name) && users[name].pass === await hash(f.pass.value);
+    say(ok ? 'Đăng nhập thành công. Xin chào ' + name + '!' : 'Sai tên tài khoản hoặc mật khẩu.');
+  };
+
+  $('reset').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements, users = load(), email = f.email.value.trim().toLowerCase();
+    if (!codeOk(email, f.code.value)) return say('Mã xác thực không đúng.');
+    const name = Object.keys(users).find(n => users[n].email === email);
+    if (!name) return say('Gmail này chưa đăng ký.');
+    users[name].pass = await hash(f.pass.value);
+    save(users); pending = null; e.target.reset();
+    show('login'); say('Đã đổi mật khẩu. Tên tài khoản: ' + name);
+  };
+  </script>
+
 </body>
 </html>
