@@ -27,7 +27,7 @@ button:active{transform:scale(.96)}
 #z{flex:1;min-width:0;accent-color:var(--cyan)}
 #msg{font-size:12px;color:#9fb0d0;white-space:nowrap;max-width:35%;overflow:hidden;text-overflow:ellipsis}
 /* Điện thoại cầm dọc: tự xoay giao diện sang ngang (chạy cả Android lẫn iOS) */
-@media(orientation:portrait) and (max-width:900px){
+@media(orientation:portrait) and (pointer:coarse){
   html{overflow:hidden}
   body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform-origin:0 0;transform:rotate(90deg)}
 }
@@ -40,7 +40,7 @@ button:active{transform:scale(.96)}
     <option value="lua">Lua</option><option value="ts">TypeScript</option>
   </select>
   <button id="add">+ Tệp</button>
-  <input id="file" type="file" multiple hidden accept=".js,.py,.lua,.ts,.txt,image/*">
+  <input id="file" type="file" multiple hidden accept=".html,.js,.py,.lua,.ts,.txt,image/*">
 </div>
 <div id="zoom">
   <button id="back">Thoát</button>
@@ -223,6 +223,17 @@ $('file').onchange = async e => {
 $('lang').onchange = e => { nhap[lang] = $('code').value; mo(e.target.value); };
 
 function chay() {
+  // Bỏ dấu ``` bọc quanh code khi sao chép từ khung chat
+  const code = $('code').value.replace(/^\s*```[\w+-]*[^\S\n]*\n/, '').replace(/\n[^\S\n]*```\s*$/, '');
+  // Dán cả trang HTML thì chạy như một trang web
+  if (/^\s*</.test(code)) {
+    // Khung chạy không có localStorage thật, dùng tạm bộ nhớ để game không bị lỗi
+    const tam = `<script>{const d={};Object.defineProperty(window,'localStorage',{value:{getItem:k=>d[k]??null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]}}})}<\/script>`;
+    const cho = code.match(/<head[^>]*>|<!doctype[^>]*>/i);
+    const i = cho ? cho.index + cho[0].length : 0;
+    $('view').srcdoc = code.slice(0, i) + tam + code.slice(i);
+    return;
+  }
   $('view').srcdoc = `<meta name="viewport" content="width=device-width">
 <style>body{margin:0;overflow:hidden;font-family:Arial;user-select:none;touch-action:none}
 #d{position:fixed;right:8px;bottom:8px;display:grid;grid-template:repeat(2,44px)/repeat(3,44px);gap:4px}
@@ -231,7 +242,7 @@ button{border:0;border-radius:10px;background:#fff5;color:#fff;font-size:18px;to
 <canvas></canvas><div id="loi"></div><div id="d">
 <button data-p="len" style="grid-area:1/2">▲</button><button data-p="trai" style="grid-area:2/1">◀</button>
 <button data-p="xuong" style="grid-area:2/2">▼</button><button data-p="phai" style="grid-area:2/3">▶</button></div>
-<script>(${may})(${antoan($('code').value)}, ${antoan(lang)}, ${antoan(anh)})<\/script>`;
+<script>(${may})(${antoan(code)}, ${antoan(lang)}, ${antoan(anh)})<\/script>`;
 }
 
 mo(lang);
