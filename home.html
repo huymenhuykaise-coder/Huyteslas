@@ -8,7 +8,6 @@
 <title>Trò chơi</title> 
   <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
-  #bot{visibility:hidden}
 <style>
 :root{color-scheme:dark;--bg:#1b1d21;--panel:#282b31;--text:#f1f3f5;--muted:#9aa0a8;--eye:#52e0ee}
 *{box-sizing:border-box}
@@ -36,7 +35,7 @@ h1{font-size:1.25rem}
 #veil{position:fixed;inset:0;z-index:8;background:var(--bg)}
 @keyframes float{50%{transform:translateY(-6px)}}
 @keyframes joy{50%{transform:translateY(-14px) rotate(6deg)}}
-@media(prefers-reduced-motion:reduce){#bot .body{animation:none!important}}
+@media(prefers-reduced-motion:reduce){#bot .body{animation:none!important}} #bot{visibility:hidden}
 </style>
 </head>
 <body>
