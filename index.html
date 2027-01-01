@@ -555,15 +555,19 @@
 <script>
   document.querySelectorAll('.brand,.studio,.edge-line').forEach(el => el.remove());
   document.querySelector('.stage').append(document.querySelector('.card'));
-</script>
-<script>
-  // BẢN THỬ: tài khoản lưu trong trình duyệt của máy này.
+</script> <script>
+  const API = 'DAN_LINK_EXEC';
   const $ = id => document.getElementById(id);
   const say = t => $('msg').textContent = t;
   const load = () => { try { return JSON.parse(localStorage.getItem('users')) || {}; } catch { return {}; } };
   const save = u => localStorage.setItem('users', JSON.stringify(u));
   const hash = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('');
-  let pending = null;
+  const call = async data => {
+    try {
+      const r = await fetch(API, { method: 'POST', body: new URLSearchParams(data) });
+      return await r.text() === 'ok';
+    } catch { return false; }
+  };
 
   function show(id) {
     ['login', 'reg', 'reset'].forEach(f => $(f).hidden = f !== id);
@@ -575,25 +579,27 @@
   $('tabReg').onclick = () => show('reg');
   $('forgot').onclick = () => show('reset');
 
-  document.querySelectorAll('.send').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('.send').forEach(btn => btn.onclick = async () => {
     const input = btn.form.elements.email;
-    if (!input.value || !input.reportValidity()) return say('Hãy nhập Gmail hợp lệ.');
-    const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
-    pending = { email: input.value.trim().toLowerCase(), code };
-    say('Bản thử, chưa gửi email. Mã của bạn: ' + code);
+    if (!input.value || !input.reportValidity()) return say('Hãy nhập Gmail.');
+    btn.disabled = true;
+    say('Đang gửi...');
+    const ok = await call({ action: 'send', email: input.value });
+    say(ok ? 'Đã gửi mã, hãy xem Gmail (cả mục Spam).' : 'Chưa gửi được, thử lại sau 1 phút.');
+    btn.disabled = false;
   });
 
-  const codeOk = (email, code) => pending && pending.email === email && pending.code === code;
+  const codeOk = (email, code) => call({ action: 'verify', email, code });
 
   $('reg').onsubmit = async e => {
     e.preventDefault();
-    const f = e.target.elements, users = load();
+    const form = e.target, f = form.elements, users = load();
     const email = f.email.value.trim().toLowerCase(), name = f.user.value.trim().toLowerCase();
-    if (!codeOk(email, f.code.value)) return say('Mã xác thực không đúng. Hãy kiểm tra hoặc bấm Gửi mã.');
     if (Object.hasOwn(users, name)) return say('Tên tài khoản đã có người dùng.');
     if (Object.values(users).some(u => u.email === email)) return say('Gmail này đã đăng ký.');
+    if (!await codeOk(email, f.code.value)) return say('Mã xác thực không đúng.');
     users[name] = { email, pass: await hash(f.pass.value) };
-    save(users); pending = null; e.target.reset();
+    save(users); form.reset();
     show('login'); say('Đăng ký thành công. Mời bạn đăng nhập.');
   };
 
@@ -606,15 +612,16 @@
 
   $('reset').onsubmit = async e => {
     e.preventDefault();
-    const f = e.target.elements, users = load(), email = f.email.value.trim().toLowerCase();
-    if (!codeOk(email, f.code.value)) return say('Mã xác thực không đúng.');
+    const form = e.target, f = form.elements, users = load(), email = f.email.value.trim().toLowerCase();
     const name = Object.keys(users).find(n => users[n].email === email);
     if (!name) return say('Gmail này chưa đăng ký.');
+    if (!await codeOk(email, f.code.value)) return say('Mã xác thực không đúng.');
     users[name].pass = await hash(f.pass.value);
-    save(users); pending = null; e.target.reset();
+    save(users); form.reset();
     show('login'); say('Đã đổi mật khẩu. Tên tài khoản: ' + name);
   };
-  </script>
+      </script>
+
 
 </body>
 </html>
