@@ -178,3 +178,11 @@
     });
   }
 })();
+// Nút Tạo trò chơi mở Studio
+(() => {
+  if (document.currentScript.dataset.trang !== 'home') return;
+  addEventListener('DOMContentLoaded', () => {
+    const m = document.getElementById('menu');
+    if (m) m.onclick = () => location.href = 'studio.html?v=5';
+  });
+})();
