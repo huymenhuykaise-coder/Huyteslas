@@ -83,21 +83,30 @@ function happy() {
 // Chào giữa màn hình, rồi thu nhỏ về góc phải
 async function intro() {
   const big = Math.min(innerWidth * .8, innerHeight * .55, 380);
-  bot.style.width = big + 'px';
   await bot.querySelector('img').decode().catch(() => {});
-  place((innerWidth - big) / 2, (innerHeight - bot.offsetHeight) / 2);
+  bot.style.width = big + 'px';
+  place((innerWidth - big) / 2, (innerHeight - bot.offsetHeight) / 2, big);
+  bot.style.visibility = 'visible';
   $('hello').textContent = 'Xin chào ' + (user || '') + '! 👋';
   happy();
   await new Promise(r => setTimeout(r, 2200));
-  $('hello').remove(); $('veil').remove();
-  const from = { left: bot.style.left, top: bot.style.top, width: big + 'px' };
-  bot.style.width = '96px';
-  place(innerWidth - 108, innerHeight - bot.offsetHeight - 24);
+  $('hello').remove();
   const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
-  bot.animate([from, { left: bot.style.left, top: bot.style.top, width: '96px' }], { duration: ms, easing: 'cubic-bezier(.6,0,.2,1)' });
+  $('veil').animate({ opacity: [1, 0] }, { duration: ms, fill: 'forwards' })
+    .finished.then(() => $('veil').remove());
+  const s = 96 / big;
+  const x = innerWidth - 108;
+  const y = innerHeight - bot.offsetHeight * s - 24;
+  bot.style.transformOrigin = '0 0';
+  const move = bot.animate(
+    { transform: ['none', `translate(${x - bot.offsetLeft}px,${y - bot.offsetTop}px) scale(${s})`] },
+    { duration: ms, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
+  await move.finished;
+  bot.style.width = '96px';
+  place(x, y, 96);
+  move.cancel();
 }
 intro();
-
 // Kéo thả
 let drag;
 bot.onpointerdown = e => {
