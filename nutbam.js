@@ -56,7 +56,7 @@ function ve() {
   ds.forEach((n, i) => {
     const o = tao('div', { className: 'dk ' + n.loai + (sua && n === chon ? ' chon' : '') });
     const w = canh * n.co / 100;
-    Object.assign(o.style, { left: n.x * 100 + '%', top: n.y * 100 + '%', width: w + 'px',height: w + 'px', fontSize: w / 8 + 'px' });
+    Object.assign(o.style, { left: n.x * 100 + '%', top: n.y * 100 + '%', width: w + 'px', height: w + 'px', fontSize: w / 8 + 'px' });
     if (n.loai === 'p') [['▲', '1/2', 'ArrowUp'], ['◀', '2/1', 'ArrowLeft'], ['▶', '2/3', 'ArrowRight'], ['▼', '3/2', 'ArrowDown']].forEach(([c, cho, k]) => {
       const m = tao('i', { textContent: c }); m.style.gridArea = cho; m.dataset.k = k; o.append(m);
     });
