@@ -65,8 +65,16 @@ document.head.append(tao('style', { textContent: '#man{position:absolute;inset:0
 addEventListener('message', e => { if (e.source === view.contentWindow && e.data?.cam) { cam = e.data.cam; ve(); } });
 const NGHE = `<script>{if(document.getElementById('d')){const P=CanvasRenderingContext2D.prototype,g=P.setTransform;let n=0,cu='';
 P.setTransform=function(...a){if(!(n++%2)&&String([a[4],a[5]])!==cu){cu=String([a[4],a[5]]);parent.postMessage({cam:[a[4],a[5]]},'*')}return g.apply(this,a)}}}<\/script>`;
+// Khối chắn: nhân vật (vật được tạo đầu tiên) không đi xuyên qua
+const CHAN = `<script>{let tuong=[],f,dau=true;
+addEventListener('message',e=>{if(e.data&&e.data.chan)tuong=e.data.chan});
+const de=(x,y,c)=>tuong.some(t=>x<t[0]+t[2]&&x+c>t[0]&&y<t[1]+t[2]&&y+c>t[1]);
+Object.defineProperty(window,'taoVat',{configurable:true,get:()=>f,set:g=>{f=(...a)=>{const v=g(...a);if(dau){dau=false;let x=v.x,y=v.y;
+Object.defineProperties(v,{x:{get:()=>x,set:n=>{if(!de(n,y,v.co)||de(x,y,v.co))x=n}},y:{get:()=>y,set:n=>{if(!de(x,n,v.co)||de(x,y,v.co))y=n}}})}return v}}})}<\/script>`;
+const guiChan = () => view.contentWindow?.postMessage({ chan: d.khoi.filter(b => b.chan && b.pin === 'dat').map(b => [b.x - b.s * .48, b.y - b.s * .48, b.s * .96]) }, '*');
+view.addEventListener('load', guiChan);
 const chayGoc = chay;
-chay = () => { chayGoc(); cam = [0, 0]; view.srcdoc += NGHE; };
+chay = () => { chayGoc(); cam = [0, 0]; if (view.srcdoc.includes('id="d"')) view.srcdoc = CHAN + view.srcdoc + NGHE; };
 // Đổi toạ độ bản đồ <-> màn hình khi đổi kiểu gim
 function doiGim(b, kieu) {
   const W = khung.offsetWidth / 2, H = khung.offsetHeight / 2, s = zoom / 200, a = xoay * Math.PI / 180;
@@ -74,6 +82,7 @@ function doiGim(b, kieu) {
   if (b.pin === 'man') { const [x, y] = quay(b.x - W, b.y - H, -a); b.x = x / s + W; b.y = y / s + H; b.s /= s; }
   else { b.x += lx(b); b.y += ly(b); }
   b.pin = kieu;
+  if (kieu !== 'dat') b.chan = false;
   if (kieu === 'man') { const [x, y] = quay(b.x - W, b.y - H, a); b.x = x * s + W; b.y = y * s + H; b.s *= s; }
   else if (kieu === 'dat') { b.x -= cam[0]; b.y -= cam[1]; }
 }
@@ -82,10 +91,11 @@ const svg = (tag, a) => { const e = document.createElementNS(NS, tag); for (cons
 const duong = n => svg('path', { d: n.d, stroke: n.c, 'stroke-width': n.w, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
 const hinh = (k, c) => { const s = svg('svg', { viewBox: '-50 -50 100 100' }); s.append(svg('path', { d: HINH[k], fill: c, 'fill-rule': 'evenodd' })); return s; };
 function ve() {
+  guiChan();
   const net = svg('svg', { id: 'net' }); net.append(...d.net.map(duong));
   const ds = d.khoi.map((b, i) => {
     const o = tao('div', { className: 'khoi' + (b === chon ? ' chon' : '') }), s = hinh(b.k, b.c);
-    o.dataset.i = i; Object.assign(o.style, { left: b.x + lx(b) + 'px', top: b.y + ly(b) + 'px', width: b.s + 'px', height: b.s + 'px' });
+    o.dataset.i = i; if (b.chan) s.style.filter = 'drop-shadow(0 0 5px #fff)'; Object.assign(o.style, { left: b.x + lx(b) + 'px', top: b.y + ly(b) + 'px', width: b.s + 'px', height: b.s + 'px' });
     s.append(...b.net.map(duong)); o.append(s); return o;
   });
   lop.replaceChildren(...ds.filter((_, i) => d.khoi[i].pin !== 'man'), net);
@@ -137,7 +147,14 @@ const nutGim = (chu, kieu) => nut(chu, () => {
   doiGim(chon, chon.pin === kieu ? false : kieu); capNhat(); ve(); luu();
 });
 const gimDat = nutGim('Gim xuống đất', 'dat'), gimMan = nutGim('Gim vào màn', 'man');
+const chan = nut('Khối chắn', () => {
+  if (!chon) return;
+  if (chon.chan) chon.chan = false;
+  else { if (chon.pin !== 'dat') doiGim(chon, 'dat'); chon.chan = true; }
+  capNhat(); ve(); luu();
+});
 const capNhat = () => {
+  chan.className = chon?.chan ? 'bat' : '';
   gimDat.className = chon?.pin === 'dat' ? 'bat' : '';
   gimMan.className = chon?.pin === 'man' ? 'bat' : '';
   if (chon) coKhoi.dat(Math.round(chon.s));
@@ -152,7 +169,7 @@ const phan = [
        d.khoi.push(chon); capNhat(); ve(); luu();
      });
      b.append(hinh(k, '#fff')); b.setAttribute('aria-label', 'Thêm khối ' + (k + 1)); return b;
-   })), coKhoi, tao('div', { className: 'hang' }, gimDat, gimMan), tao('div', { className: 'hang' }, nut('Xóa khối', () => { d.khoi = d.khoi.filter(b => b !== chon); chon = null; capNhat(); ve(); luu(); }))]
+   })), coKhoi, tao('div', { className: 'hang' }, gimDat, gimMan), chan, tao('div', { className: 'hang' }, nut('Xóa khối', () => { d.khoi = d.khoi.filter(b => b !== chon); chon = null; capNhat(); ve(); luu(); }))]
 ];
 const but = nut('Bút mực', () => kieu(false)), thung = nut('Tô khối', () => kieu(true));
 const kieu = v => { to = v; but.className = v ? '' : 'bat'; thung.className = v ? 'bat' : ''; };
