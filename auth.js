@@ -38,6 +38,8 @@ async function goi(viec, data) {
   if (!r.ok) throw new Error(LOI[d.error.message] || d.error.message);
   return d;
 }
+const urlTen = ten => DB + '/names/' + encodeURIComponent(ten.toLowerCase()) + '.json';
+const giuTen = async (ten, uid, tk) => (await goc(urlTen(ten) + '?auth=' + tk, { method: 'PUT', body: JSON.stringify(uid) })).ok;
 function vao(d, ten) {
   localStorage.setItem('hcmAuth', JSON.stringify({ uid: d.localId, token: d.idToken, lamMoi: d.refreshToken, het: Date.now() + 3500000 }));
   localStorage.setItem('hcmUid', d.localId);
@@ -57,15 +59,23 @@ addEventListener('load', async () => {
     };
     const o = $('login').elements.user;
     o.type = 'email'; o.placeholder = 'Gmail';
-    document.querySelectorAll('.send, input[name=code], #reset input[name=pass]').forEach(x => { x.required = false; x.hidden = true; });
+    document.querySelectorAll('#reset .send, #reset input[name=code], #reset input[name=pass]').forEach(x => { x.required = false; x.hidden = true; });
     $('reset').querySelector('button:not(.send)').textContent = 'Gửi link đổi mật khẩu';
     noi('login', async f => {
       const d = await goi('signInWithPassword', { email: f.user.value.trim(), password: f.pass.value, returnSecureToken: true });
       vao(d, d.displayName || d.email.split('@')[0]);
     });
     noi('reg', async f => {
-      const ten = f.user.value.trim();
-      const d = await goi('signUp', { email: f.email.value.trim(), password: f.pass.value, returnSecureToken: true });
+      const ten = f.user.value.trim(), email = f.email.value.trim().toLowerCase();
+      if (!/^[\p{L}\p{N}_]{3,20}$/u.test(ten)) throw new Error('Tên gồm 3–20 chữ, số hoặc dấu _, không có khoảng trắng.');
+      if (await (await goc(urlTen(ten))).json()) throw new Error('Tên tài khoản đã có người dùng.');
+      if (!await codeOk(email, f.code.value)) throw new Error('Mã xác thực không đúng.');
+      const d = await goi('signUp', { email, password: f.pass.value, returnSecureToken: true });
+      // Giữ tên; nếu người khác vừa lấy mất thì hủy tài khoản mới tạo
+      if (!await giuTen(ten, d.localId, d.idToken)) {
+        await goi('delete', { idToken: d.idToken });
+        throw new Error('Không giữ được tên này, hãy chọn tên khác.');
+      }
       await goi('update', { idToken: d.idToken, displayName: ten });
       vao(d, ten);
     });
@@ -78,6 +88,36 @@ addEventListener('load', async () => {
 
   const a = docAuth();
   if (!a) return;
+
+  // ---- Trang chủ: avatar thay chữ HCM ----
+  const header = document.querySelector('#games header');
+  if (header) {
+    giuTen(localStorage.getItem('hcmUser'), a.uid, await token()); // giữ tên cho tài khoản cũ
+    const url = DB + '/avatars/' + a.uid + '.json';
+    document.head.insertAdjacentHTML('beforeend', '<style>#games header::before{display:none}#avaTk{margin-right:auto;flex:none;width:46px;height:46px;padding:0;overflow:hidden;border-radius:50%!important;font-weight:700}#avaTk img{display:block;width:100%;height:100%;object-fit:cover}</style>');
+    const b = document.createElement('button'), chon = document.createElement('input');
+    b.id = 'avaTk'; b.title = 'Đổi ảnh đại diện'; b.setAttribute('aria-label', b.title);
+    chon.type = 'file'; chon.accept = 'image/*'; chon.hidden = true;
+    const ve = src => {
+      if (!String(src).startsWith('data:image/')) return b.replaceChildren(localStorage.getItem('hcmUser')[0].toUpperCase());
+      const i = new Image(); i.src = src; i.alt = ''; b.replaceChildren(i);
+    };
+    ve('');
+    header.prepend(b, chon);
+    fetch(url).then(r => r.json()).then(ve).catch(() => {});
+    b.onclick = () => chon.click();
+    chon.onchange = async () => {
+      try {
+        const img = await createImageBitmap(chon.files[0]), c = document.createElement('canvas'), n = Math.min(img.width, img.height);
+        c.width = c.height = 128;
+        c.getContext('2d').drawImage(img, (img.width - n) / 2, (img.height - n) / 2, n, n, 0, 0, 128, 128);
+        const src = c.toDataURL('image/jpeg', .85);
+        if (!(await fetch(url, { method: 'PUT', body: JSON.stringify(src) })).ok) throw 0;
+        ve(src);
+      } catch { alert('Không đổi được ảnh, hãy thử lại.'); }
+      chon.value = '';
+    };
+  }
 
   // ---- Studio: mở game của mình để sửa ----
   const id = new URLSearchParams(location.search).get('sua');
