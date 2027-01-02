@@ -51,22 +51,45 @@ const MAU = [...Array.from({ length: 24 }, (_, i) => `hsl(${i * 15} 90% 58%)`), 
 const KHO = 'hcmSang:' + localStorage.getItem('hcmUser');
 const moi = () => ({ khoi: [], net: [] });
 let d; try { d = JSON.parse(localStorage.getItem(KHO)) || moi(); } catch { d = moi(); }
+d.khoi.forEach(b => { if (b.pin === true) b.pin = 'dat'; });
+let cam = [0, 0];
+const lx = b => b.pin === 'dat' ? cam[0] : 0, ly = b => b.pin === 'dat' ? cam[1] : 0;
 const luu = () => { try { localStorage.setItem(KHO, JSON.stringify(d)); } catch { $('msg').textContent = 'Bộ nhớ đầy.'; } };
 let chon = null, tab = 0, to = false, mau = MAU[0], day = 4, zoom = 200, xoay = 0, keo = null;
 
 const san = tao('div', { id: 'san' }), lop = tao('div', { id: 'lop' }), khung = tao('div', { id: 'khung' }, san);
-view.before(khung); san.append(view, lop);
+const man = tao('div', { id: 'man' });
+view.before(khung); san.append(view, lop); khung.append(man);
+document.head.append(tao('style', { textContent: '#man{position:absolute;inset:0;z-index:2;pointer-events:none}.sua-man .khoi{pointer-events:auto}.sua-man .khoi.chon{outline:2px dashed #fff;outline-offset:5px}' }));
+// Vị trí mới nhất của camera trong game
+addEventListener('message', e => { if (e.source === view.contentWindow && e.data?.cam) { cam = e.data.cam; ve(); } });
+const NGHE = `<script>{if(document.getElementById('d')){const P=CanvasRenderingContext2D.prototype,g=P.setTransform;let n=0,cu='';
+P.setTransform=function(...a){if(!(n++%2)&&String([a[4],a[5]])!==cu){cu=String([a[4],a[5]]);parent.postMessage({cam:[a[4],a[5]]},'*')}return g.apply(this,a)}}}<\/script>`;
+const chayGoc = chay;
+chay = () => { chayGoc(); cam = [0, 0]; view.srcdoc += NGHE; };
+// Đổi toạ độ bản đồ <-> màn hình khi đổi kiểu gim
+function doiGim(b, kieu) {
+  const W = khung.offsetWidth / 2, H = khung.offsetHeight / 2, s = zoom / 200, a = xoay * Math.PI / 180;
+  const quay = (x, y, g) => [x * Math.cos(g) - y * Math.sin(g), x * Math.sin(g) + y * Math.cos(g)];
+  if (b.pin === 'man') { const [x, y] = quay(b.x - W, b.y - H, -a); b.x = x / s + W; b.y = y / s + H; b.s /= s; }
+  else { b.x += lx(b); b.y += ly(b); }
+  b.pin = kieu;
+  if (kieu === 'man') { const [x, y] = quay(b.x - W, b.y - H, a); b.x = x * s + W; b.y = y * s + H; b.s *= s; }
+  else if (kieu === 'dat') { b.x -= cam[0]; b.y -= cam[1]; }
+}
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
 const duong = n => svg('path', { d: n.d, stroke: n.c, 'stroke-width': n.w, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
 const hinh = (k, c) => { const s = svg('svg', { viewBox: '-50 -50 100 100' }); s.append(svg('path', { d: HINH[k], fill: c, 'fill-rule': 'evenodd' })); return s; };
 function ve() {
   const net = svg('svg', { id: 'net' }); net.append(...d.net.map(duong));
-  lop.replaceChildren(...d.khoi.map((b, i) => {
+  const ds = d.khoi.map((b, i) => {
     const o = tao('div', { className: 'khoi' + (b === chon ? ' chon' : '') }), s = hinh(b.k, b.c);
-    o.dataset.i = i; Object.assign(o.style, { left: b.x + 'px', top: b.y + 'px', width: b.s + 'px', height: b.s + 'px' });
+    o.dataset.i = i; Object.assign(o.style, { left: b.x + lx(b) + 'px', top: b.y + ly(b) + 'px', width: b.s + 'px', height: b.s + 'px' });
     s.append(...b.net.map(duong)); o.append(s); return o;
-  }), net);
+  });
+  lop.replaceChildren(...ds.filter((_, i) => d.khoi[i].pin !== 'man'), net);
+  man.replaceChildren(...ds.filter((_, i) => d.khoi[i].pin === 'man'));
 }
 const bienDoi = () => san.style.transform = `rotate(${xoay}deg) scale(${zoom / 200})`;
 // Đổi điểm chạm sang toạ độ trong ô kết quả (kể cả khi giao diện đang xoay ngang)
@@ -77,7 +100,7 @@ function diem(e) {
   const a = -xoay * Math.PI / 180, s = zoom / 200;
   return [(x * Math.cos(a) - y * Math.sin(a)) / s + khung.offsetWidth / 2, (x * Math.sin(a) + y * Math.cos(a)) / s + khung.offsetHeight / 2];
 }
-const trong = (b, x, y) => ((x - b.x) / b.s * 100).toFixed(1) + ' ' + ((y - b.y) / b.s * 100).toFixed(1);
+const trong = (b, x, y) => ((x - b.x - lx(b)) / b.s * 100).toFixed(1) + ' ' + ((y - b.y - ly(b)) / b.s * 100).toFixed(1);
 lop.onpointerdown = e => {
   const [x, y] = diem(e), o = e.target.closest('.khoi'), b = o ? d.khoi[o.dataset.i] : null;
   lop.setPointerCapture(e.pointerId);
@@ -102,13 +125,22 @@ lop.onpointermove = e => {
 };
 lop.onpointerup = lop.onpointercancel = () => { keo = null; luu(); };
 
+man.onpointerdown = e => {
+  const o = e.target.closest('.khoi'); if (!o) return;
+  chon = d.khoi[o.dataset.i]; if (tab === 2 && to) { chon.c = mau; luu(); }
+  capNhat(); ve();
+};
 // Bảng điều khiển
 const coKhoi = truot('Kích thước khối', 20, 400, 70, v => { if (chon && !chon.pin) { chon.s = v; ve(); luu(); } });
-const gim = nut('Gim khối', () => { if (!chon) return; chon.pin = !chon.pin; capNhat(); luu(); });
+const nutGim = (chu, kieu) => nut(chu, () => {
+  if (!chon) return;
+  doiGim(chon, chon.pin === kieu ? false : kieu); capNhat(); ve(); luu();
+});
+const gimDat = nutGim('Gim xuống đất', 'dat'), gimMan = nutGim('Gim vào màn', 'man');
 const capNhat = () => {
-  gim.textContent = chon?.pin ? 'Bỏ gim' : 'Gim khối';
-  gim.className = chon?.pin ? 'bat' : '';
-  if (chon) coKhoi.dat(chon.s);
+  gimDat.className = chon?.pin === 'dat' ? 'bat' : '';
+  gimMan.className = chon?.pin === 'man' ? 'bat' : '';
+  if (chon) coKhoi.dat(Math.round(chon.s));
 };
 const phan = [
   [truot('Zoom (200 là cỡ gốc)', 1, 1000, 200, v => { zoom = v; bienDoi(); }),
@@ -120,7 +152,7 @@ const phan = [
        d.khoi.push(chon); capNhat(); ve(); luu();
      });
      b.append(hinh(k, '#fff')); b.setAttribute('aria-label', 'Thêm khối ' + (k + 1)); return b;
-   })), coKhoi, tao('div', { className: 'hang' }, gim, nut('Xóa khối', () => { d.khoi = d.khoi.filter(b => b !== chon); chon = null; capNhat(); ve(); luu(); }))]
+   })), coKhoi, tao('div', { className: 'hang' }, gimDat, gimMan), tao('div', { className: 'hang' }, nut('Xóa khối', () => { d.khoi = d.khoi.filter(b => b !== chon); chon = null; capNhat(); ve(); luu(); }))]
 ];
 const but = nut('Bút mực', () => kieu(false)), thung = nut('Tô khối', () => kieu(true));
 const kieu = v => { to = v; but.className = v ? '' : 'bat'; thung.className = v ? 'bat' : ''; };
@@ -131,7 +163,7 @@ const bang = tao('div', { className: 'luoi mau' }, ...MAU.map((c, i) => {
 phan.push([tao('div', { className: 'hang' }, but, thung), truot('Độ dày mực', 1, 10, 4, v => day = v), bang,
   tao('div', { className: 'hang' },
     nut('Gim nét vẽ', () => {
-      d.khoi.forEach(b => { if (b.net.length) b.pin = true; }); capNhat(); luu();
+      d.khoi.forEach(b => { if (b.net.length && !b.pin) doiGim(b, 'dat'); }); ve(); capNhat(); luu();
       $('msg').textContent = 'Đã gim hình vẽ tại chỗ.';
     }),
     nut('Hoàn tác', () => {
@@ -145,16 +177,17 @@ const st = tao('div', { id: 'st', hidden: true }, tao('div', { className: 'tab' 
 document.body.append(st);
 function mo(i) {
   tab = i; tabs.forEach((b, j) => b.className = i === j ? 'bat' : '');
-  than.replaceChildren(...phan[i]); lop.classList.toggle('sua', i > 0);
+  than.replaceChildren(...phan[i]); lop.classList.toggle('sua', i > 0); man.classList.toggle('sua-man', i > 0);
 }
 const moNut = nut('Công cụ sáng tạo', () => {
   st.hidden = !st.hidden;
   document.body.classList.toggle('st', !st.hidden);
   moNut.textContent = st.hidden ? 'Công cụ sáng tạo' : 'Quay lại code';
-  if (st.hidden) { lop.classList.remove('sua'); chon = null; } else mo(tab);
+  if (st.hidden) { lop.classList.remove('sua'); man.classList.remove('sua-man'); chon = null; } else mo(tab);
   ve();
 });
 tune.after(moNut);
 $('fresh').addEventListener('click', () => { d = moi(); chon = null; ve(); luu(); });
 ve();
+if ($('code').value) chay();
 })();
