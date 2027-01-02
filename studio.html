@@ -335,7 +335,7 @@ $('back').onclick = () => location.href = 'home.html';
 const GAMES = 'hcmGames';
 const doc = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
 let meta = doc(KEY + ':meta', {});
-const ghiMeta = () => { meta.id ||= Date.now().toString(36); try { localStorage.setItem(KEY + ':meta', JSON.stringify(meta)); } catch { $('msg').textContent = 'Bộ nhớ đầy.'; } };
+const ghiMeta = () => { meta.id ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 7); try { localStorage.setItem(KEY + ':meta', JSON.stringify(meta)); } catch { $('msg').textContent = 'Bộ nhớ đầy.'; } };
 const veMeta = () => { $('name').value = meta.name || ''; meta.avt ? $('avt').src = meta.avt : $('avt').removeAttribute('src'); };
 $('tune').onclick = () => { veMeta(); $('box').showModal(); };
 $('pick').onclick = () => $('avtFile').click();
@@ -353,22 +353,40 @@ $('name').oninput = () => { meta.name = $('name').value; ghiMeta(); };
 $('done').onclick = () => $('box').close();
 $('fresh').onclick = () => { meta = {}; ghiMeta(); veMeta(); $('pub').hidden = true; $('code').value = mau[lang]; $('box').close(); $('msg').textContent = 'Game mới.'; };
 $('save').addEventListener('click', () => { if ($('msg').textContent === 'Đã lưu.') $('pub').hidden = false; });
-$('pub').onclick = () => {
+// Firebase Realtime Database (tự dò đúng vùng của dự án)
+const HOSTS = ['https://teslasling12345-default-rtdb.asia-southeast1.firebasedatabase.app', 'https://teslasling12345-default-rtdb.firebaseio.com'];
+let host;
+const api = async (path, opt) => {
+  for (const h of host ? [host] : HOSTS) {
+    const r = await fetch(h + '/' + path + '.json', opt).catch(() => null);
+    if (!r || r.status === 404) continue;
+    host = h;
+    if (!r.ok) throw new Error(r.status === 401 ? 'Firebase chặn quyền, hãy kiểm tra tab Rules.' : 'Firebase báo lỗi ' + r.status);
+    return r.json();
+  }
+  throw new Error('Không kết nối được Firebase.');
+};
+const uid = localStorage.getItem('hcmUid') || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+localStorage.setItem('hcmUid', uid);
+$('pub').onclick = async () => {
   if (!meta.name?.trim()) { $('msg').textContent = 'Hãy đặt tên game.'; return $('tune').click(); }
-  ghiMeta();
-  const ds = doc(GAMES, []).filter(g => g.id !== meta.id);
-  ds.unshift({ id: meta.id, owner: user, name: meta.name.trim(), avt: meta.avt || '', lang, code: $('code').value, anh });
-  try { localStorage.setItem(GAMES, JSON.stringify(ds)); $('msg').textContent = 'Đã xuất bản lên trang chủ.'; }
-  catch { $('msg').textContent = 'Bộ nhớ đầy, chưa xuất bản.'; }
+  ghiMeta(); $('pub').disabled = true; $('msg').textContent = 'Đang xuất bản...';
+  try {
+    await api('games/' + meta.id, { method: 'PUT', body: JSON.stringify({ uid, owner: user, name: meta.name.trim(), avt: meta.avt || '', lang, code: $('code').value, anh: JSON.stringify(anh) }) });
+    $('msg').textContent = 'Đã xuất bản lên trang chủ.';
+  } catch (e) { $('msg').textContent = e.message; }
+  $('pub').disabled = false;
 };
 
 // studio.html?play=... là màn hình chơi game
-const choi = doc(GAMES, []).find(g => g.id === new URLSearchParams(location.search).get('play'));
-if (choi) {
-  document.body.classList.add('play'); document.title = choi.name;
-  lang = choi.lang; anh = choi.anh || {}; $('code').value = choi.code;
-}
-chay();
+const play = new URLSearchParams(location.search).get('play');
+if (play) {
+  document.body.classList.add('play'); $('msg').textContent = 'Đang tải game...';
+  api('games/' + encodeURIComponent(play)).then(g => {
+    if (!g) throw new Error('Game này đã bị xóa.');
+    document.title = g.name; lang = g.lang; anh = JSON.parse(g.anh || '{}'); $('code').value = g.code; $('msg').textContent = g.name; chay();
+  }).catch(e => $('msg').textContent = e.message);
+} else chay();
 </script>
 </body>
 </html>
