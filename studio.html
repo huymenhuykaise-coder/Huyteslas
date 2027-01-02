@@ -32,6 +32,53 @@ button:active{transform:scale(.96)}
   body{position:fixed;top:0;left:100dvw;width:100dvh;height:100dvw;transform-origin:0 0;transform:rotate(90deg)}
 }
 </style>
+<style>
+/* Kính đen - xám - trắng */
+:root{--line:#ffffff1f;--cyan:#fff}
+body{gap:10px;padding:10px;color:#f2f2f2;background:
+  linear-gradient(115deg,transparent 30%,#ffffff0d 30.2% 55%,transparent 55.2%),
+  linear-gradient(245deg,transparent 60%,#ffffff09 60.2% 80%,transparent 80.2%),
+  radial-gradient(circle at 20% 0,#2c2c30,transparent 60%),#060607}
+#top,#zoom,#left,#bar{background:linear-gradient(160deg,#ffffff14,#ffffff06);border:1px solid var(--line);border-radius:22px;
+  box-shadow:inset 0 1px #ffffff26,0 16px 40px #000a;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#top,#zoom{padding:7px}
+#left{padding:8px}#bar{padding:8px;grid-template-columns:1fr 1fr}
+button,#lang{border:1px solid var(--line);border-radius:999px;background:#ffffff10;color:#f2f2f2;transition:background .2s,transform .15s}
+button:hover,#lang:hover{background:#ffffff26}
+#lang{padding:9px 14px}#lang option{background:#17171a}
+#out,#in{width:38px;height:38px;padding:0;flex:none}
+#run,#save{padding:12px}
+#save{background:#ffffff14}
+#run{background:#ededef;color:#0b0b0c}#run:hover{background:#fff}
+#code{background:#000000a6;color:#e4e4e7;border-color:#ffffff12;border-radius:16px;caret-color:#fff}
+#code:focus{border-color:#ffffff59;box-shadow:0 0 0 3px #ffffff14}
+#view{background:#101012;border:1px solid #ffffff33;border-radius:22px;box-shadow:0 16px 50px #000c}
+#z{accent-color:#d4d4d8}#msg{color:#a1a1aa}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+</style>
+<style>
+/* Hiệu ứng kính, bóng, chuyển động */
+body{isolation:isolate}
+body::before{content:"";position:absolute;z-index:-1;width:60vmax;height:60vmax;left:-15vmax;top:-25vmax;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,#ffffff2e,transparent 65%);animation:troi 14s ease-in-out infinite alternate}
+@keyframes troi{to{transform:translate(70vw,55vh)}}
+#top,#zoom,#left,#bar{position:relative;backdrop-filter:blur(24px) saturate(0);-webkit-backdrop-filter:blur(24px) saturate(0);
+  box-shadow:inset 0 1px #ffffff40,inset 0 -1px #0008,0 2px 6px #0009,0 22px 50px -8px #000;transition:border-color .3s,box-shadow .3s}
+#top:hover,#zoom:hover,#left:hover,#bar:hover{border-color:#ffffff45;box-shadow:inset 0 1px #ffffff55,0 4px 10px #0009,0 28px 60px -8px #000,0 0 30px #ffffff14}
+button{position:relative;overflow:hidden;box-shadow:inset 0 1px #ffffff33,0 4px 12px #0008;transition:transform .25s cubic-bezier(.2,.9,.3,1.4),box-shadow .25s,background .25s}
+button::after{content:"";position:absolute;top:0;bottom:0;left:-70%;width:45%;transform:skewX(-20deg);pointer-events:none;
+  background:linear-gradient(90deg,transparent,#ffffff66,transparent);transition:left .55s}
+button:hover{transform:translateY(-2px);box-shadow:inset 0 1px #ffffff55,0 10px 22px #000b,0 0 16px #ffffff26}
+button:hover::after{left:130%}
+button:active{transform:translateY(0) scale(.96);transition-duration:.08s}
+#run{box-shadow:0 6px 20px #ffffff30}
+#view{box-shadow:0 0 0 5px #ffffff0a,0 30px 70px -10px #000,0 0 40px #ffffff12}
+#code{box-shadow:inset 0 3px 14px #000c;transition:border-color .25s,box-shadow .25s}
+#top,#zoom,#left,#view,#bar{animation:hien .6s cubic-bezier(.2,.8,.2,1) backwards}
+#zoom{animation-delay:.06s}#left{animation-delay:.12s}#view{animation-delay:.18s}#bar{animation-delay:.24s}
+@keyframes hien{from{opacity:0;translate:0 14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <div id="top">
@@ -58,8 +105,8 @@ if (!user) location.replace('index.html');
 const $ = id => document.getElementById(id), KEY = 'hcmGame:' + user;
 
 const MAU = `// Nhân vật: dùng phím mũi tên hoặc nút trên màn hình
-const ban = taoVat(60, 60, 30, '#52e0ee');
-const xu = taoVat(250, 180, 20, 'gold');
+const ban = taoVat(60, 60, 30, '#fff');
+const xu = taoVat(250, 180, 20, '#bbb');
 const tuong = taoVat(150, 40, 40, '#888');
 let diem = 0;
 
@@ -92,6 +139,13 @@ async function may(lenh, lang, anh) {
   let z = 1;
   onmessage = e => { if (typeof e.data === 'number') z = e.data; };
   window.ctx = ctx;
+  // Kéo chuột (hoặc ngón tay) để di chuyển góc nhìn, nhấp đúp để về chỗ cũ
+  let dx = 0, dy = 0, keo = null;
+  c.style.cursor = 'grab';
+  c.onpointerdown = e => { if (e.button) return; focus(); c.setPointerCapture(e.pointerId); keo = { x: e.clientX - dx, y: e.clientY - dy }; c.style.cursor = 'grabbing'; };
+  c.onpointermove = e => { if (keo) { dx = e.clientX - keo.x; dy = e.clientY - keo.y; } };
+  c.onpointerup = c.onpointercancel = () => { keo = null; c.style.cursor = 'grab'; };
+  c.ondblclick = () => { dx = 0; dy = 0; };
   window.taoVat = (x, y, co = 30, mau = 'white') => { const v = { x, y, co, mau }; vats.push(v); return v; };
   window.xoaVat = v => { const i = vats.indexOf(v); if (i >= 0) vats.splice(i, 1); };
   window.cham = (a, b) => a.x < b.x + b.co && a.x + a.co > b.x && a.y < b.y + b.co && a.y + a.co > b.y;
@@ -106,10 +160,10 @@ async function may(lenh, lang, anh) {
   });
   let hong = false;
   (function ve() {
-    ctx.fillStyle = '#23402c'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#141416'; ctx.fillRect(0, 0, c.width, c.height);
     chus.length = 0;
     // Zoom quanh giữa màn hình
-    ctx.setTransform(z, 0, 0, z, c.width / 2 * (1 - z), c.height / 2 * (1 - z));
+    ctx.setTransform(z, 0, 0, z, c.width / 2 * (1 - z) + dx, c.height / 2 * (1 - z) + dy);
     if (!hong) try { vong.forEach(f => f()); } catch (e) { hong = true; loi(e); }
     vats.forEach(v => { if (hinh[v.mau]) return ctx.drawImage(hinh[v.mau], v.x, v.y, v.co, v.co); ctx.fillStyle = v.mau; ctx.fillRect(v.x, v.y, v.co, v.co); });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -157,8 +211,8 @@ async function may(lenh, lang, anh) {
   } catch (e) { loi(e); }
 }
 
-const PY = `ban = taoVat(60, 60, 30, '#52e0ee')
-xu = taoVat(250, 180, 20, 'gold')
+const PY = `ban = taoVat(60, 60, 30, '#fff')
+xu = taoVat(250, 180, 20, '#bbb')
 diem = 0
 
 def chay():
@@ -174,7 +228,7 @@ def chay():
     chu(f"Điểm: {diem}", 10, 24)
 
 moiKhung(chay)`;
-const LUA = `local ban = taoVat(60, 60, 30, "#52e0ee")
+const LUA = `local ban = taoVat(60, 60, 30, "#fff")
 
 moiKhung(function()
   if phim.trai then ban.x = ban.x - 3 end
@@ -238,7 +292,7 @@ function chay() {
 <style>body{margin:0;overflow:hidden;font-family:Arial;user-select:none;touch-action:none}
 #d{position:fixed;right:8px;bottom:8px;display:grid;grid-template:repeat(2,44px)/repeat(3,44px);gap:4px}
 button{border:0;border-radius:10px;background:#fff5;color:#fff;font-size:18px;touch-action:none}
-#loi{position:fixed;top:32px;left:10px;color:#ff8080}</style>
+#loi{position:fixed;top:32px;left:10px;color:#fff}</style>
 <canvas></canvas><div id="loi"></div><div id="d">
 <button data-p="len" style="grid-area:1/2">▲</button><button data-p="trai" style="grid-area:2/1">◀</button>
 <button data-p="xuong" style="grid-area:2/2">▼</button><button data-p="phai" style="grid-area:2/3">▶</button></div>
