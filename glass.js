@@ -40,6 +40,23 @@ main h1{font-size:clamp(2rem,7vw,4rem)!important;font-weight:500;letter-spacing:
 /* studio */
 #left{padding:6px}
 #view{border:1px solid var(--line)!important;border-radius:20px!important;box-shadow:0 18px 50px #0009!important}
+/* robot không có khung */
+#bot,#bot:hover{background:none!important;border:0!important;box-shadow:none!important}
+/* hai nút tròn trên thanh trên */
+#games header{gap:10px}
+#search{flex:0 1 300px;min-width:0}
+#menuBtn{display:none!important}
+#games header .dock{position:static!important;inset:auto!important;margin:0!important;transform:none;display:grid!important;place-items:center;flex:none;
+  width:46px!important;height:46px!important;min-width:0!important;padding:0!important;border-radius:50%!important;font-size:0!important;
+  background:linear-gradient(160deg,#ffffff24,#ffffff0a)!important;box-shadow:inset 0 1px #ffffff40,0 6px 18px #0008;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .2s,box-shadow .2s}
+#games header .dock:hover{transform:translateY(-2px);box-shadow:inset 0 1px #ffffff55,0 8px 24px #8f86b880}
+#games header .dock:active{transform:scale(.93)}
+#games header .dock svg,#games header .dock img{width:24px!important;height:24px!important;margin:0!important}
+
+/* bảng Cài đặt */
+#settings{background:#17171be6!important;border:1px solid var(--line)!important;box-shadow:inset 0 1px #ffffff26,0 24px 70px #000c;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#settings #logout{background:#d93a45!important;border:0!important;color:#fff!important}
 `;
 const style = document.createElement('style');
 style.textContent = css;
@@ -52,6 +69,27 @@ const cells = Array.from({ length: 5 }, () => bg.appendChild(document.createElem
 bg.appendChild(document.createElement('b'));
 document.body.prepend(bg);
 cells.forEach(c => c.style.inset = '0');
+
+// Đưa "Tạo trò chơi" và "Cài đặt" lên thanh trên
+const header = document.querySelector('#games header');
+if (header) {
+  const dock = (b, name) => { b.classList.add('dock'); b.title = name; b.setAttribute('aria-label', name); header.append(b); };
+  const create = document.getElementById('menu');
+  if (create) {
+    create.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 8.5v7M8.5 12h7"/></svg>';
+    dock(create, 'Tạo trò chơi');
+  }
+  // Nút Cài đặt do hcm.js tạo, có thể xuất hiện muộn
+  const find = () => {
+    const b = [...document.querySelectorAll('button, a')].find(e => e.textContent.trim() === 'Cài đặt');
+    if (b) dock(b, 'Cài đặt');
+    return b;
+  };
+  if (!find()) {
+    const watch = new MutationObserver(() => { if (find()) watch.disconnect(); });
+    watch.observe(document.body, { childList: true, subtree: true });
+  }
+}
 
 // Cùng kiểu cắt 5 mảng như file gốc, các điểm nối trôi chậm
 const draw = t => {
