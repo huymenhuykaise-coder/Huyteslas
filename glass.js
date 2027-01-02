@@ -68,6 +68,23 @@ main h1{font-size:clamp(2rem,7vw,4rem)!important;font-weight:500;letter-spacing:
   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:chao .7s cubic-bezier(.2,.9,.3,1.5) backwards}
 @keyframes chao{from{opacity:0;scale:.7}}
 @media(prefers-reduced-motion:reduce){#hello{animation:none}}
+
+/* danh sách game và quản lý */
+#list{display:flex;flex-wrap:wrap;gap:16px}
+#list .game,#settings .row{display:flex;align-items:center;gap:12px;text-align:left}
+#list .game{flex-direction:column;width:150px;padding:16px 10px;text-align:center;border-radius:24px!important;box-shadow:inset 0 1px #ffffff33,0 14px 30px #000a;transition:transform .25s,box-shadow .25s}
+#list .game:hover{transform:translateY(-6px);box-shadow:inset 0 1px #ffffff55,0 22px 40px #000c,0 0 24px #ffffff1f}
+.ava{width:88px;height:88px;flex:none;border-radius:50%;object-fit:cover;display:grid;place-items:center;font-size:2rem;background:#ffffff14;border:1px solid #ffffff33}
+.row .ava{width:40px;height:40px;font-size:1rem}
+#mine{max-height:40vh;overflow:auto;margin-top:10px}
+#settings .row{margin-top:8px}.row span:nth-child(2){flex:1;overflow-wrap:anywhere}
+#settings .row button{width:auto;margin:0;padding:8px 14px}
+#sure{width:min(88vw,320px);padding:22px;text-align:center;color:#f2f2f2;background:#161618f2;border:1px solid #ffffff33;border-radius:24px;box-shadow:0 30px 80px #000}
+#sure::backdrop{background:#000b;backdrop-filter:blur(5px)}
+#sure button{margin:6px;padding:11px 24px}
+#sure .del{background:#d93a45!important}
+dialog[open]{animation:mo .3s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes mo{from{opacity:0;scale:.9}}
 `;
 const style = document.createElement('style');
 style.textContent = css;
@@ -103,6 +120,44 @@ if (header) {
   }
 }
 
+// Game đã xuất bản và mục "Trò chơi của tôi"
+const doc = () => { try { return JSON.parse(localStorage.getItem('hcmGames')) || []; } catch { return []; } };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const ava = g => { const e = el(g.avt ? 'img' : 'span', 'ava', g.avt ? '' : g.name[0].toUpperCase()); if (g.avt) { e.src = g.avt; e.alt = ''; } return e; };
+const list = document.getElementById('list');
+const veList = () => {
+  const ds = doc();
+  list.replaceChildren(...ds.map(g => {
+    const b = el('button', 'game'); b.dataset.name = g.name;
+    b.append(ava(g), el('strong', '', g.name), el('small', '', g.owner));
+    b.onclick = () => location.href = 'studio.html?play=' + encodeURIComponent(g.id);
+    return b;
+  }));
+  document.getElementById('search').dispatchEvent(new Event('input'));
+};
+if (list) addEventListener('DOMContentLoaded', () => {
+  veList(); addEventListener('pageshow', veList);
+  const out = document.getElementById('logout'); if (!out) return;
+  const open = el('button', '', 'Trò chơi của tôi'), mine = el('div'), sure = el('dialog');
+  mine.id = 'mine'; mine.hidden = true; sure.id = 'sure';
+  out.before(open, mine); document.body.append(sure);
+  const veMine = () => {
+    const ds = doc().filter(g => g.owner === localStorage.getItem('hcmUser'));
+    mine.replaceChildren(...(ds.length ? ds.map(g => {
+      const row = el('div', 'row'), x = el('button', '', 'Xóa');
+      x.onclick = () => {
+        const no = el('button', '', 'Hủy'), yes = el('button', 'del', 'Xóa');
+        no.onclick = () => sure.close();
+        yes.onclick = () => { localStorage.setItem('hcmGames', JSON.stringify(doc().filter(i => i.id !== g.id))); sure.close(); veMine(); veList(); };
+        sure.replaceChildren(el('p', '', `Bạn có chắc chắn muốn xóa “${g.name}” không?`), no, yes);
+        sure.showModal();
+      };
+      row.append(ava(g), el('span', '', g.name), x);
+      return row;
+    }) : [el('p', '', 'Bạn chưa xuất bản game nào.')]));
+  };
+  open.onclick = () => { mine.hidden = !mine.hidden; veMine(); };
+});
 // Cùng kiểu cắt 5 mảng như file gốc, các điểm nối trôi chậm
 const draw = t => {
   const w = (n, a) => Math.sin(t / 3 + n) * a;
