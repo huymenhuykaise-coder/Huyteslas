@@ -122,7 +122,7 @@ if (header) {
 
 // Game đã xuất bản và mục "Trò chơi của tôi"
 // Firebase Realtime Database (tự dò đúng vùng của dự án)
-const HOSTS = ['https://teslasling12345-default-rtdb.asia-southeast1.firebasedatabase.app', 'https://teslasling12345-default-rtdb.firebaseio.com'];
+const HOSTS = ['https://hcm123-7b533-default-rtdb.asia-southeast1.firebasedatabase.app', 'https://hcm123-7b533-default-rtdb.firebaseio.com'];
 let host;
 const api = async (path, opt) => {
   for (const h of host ? [host] : HOSTS) {
