@@ -40,8 +40,11 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -30 720 740" w
 const bot = document.getElementById('bot');
 const img = bot.querySelector('img');
 bot.querySelector('svg')?.remove();          // bỏ lớp mặt cười của robot cũ
-img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-img.style.filter = 'drop-shadow(0 0 24px #8f86b866)';  // quầng sáng giống trang đăng nhập
+// Ảnh rỗng chỉ để giữ kích thước, robot được vẽ thẳng vào trang như trang đăng nhập
+img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 740" width="720" height="740"/>');
+img.insertAdjacentHTML('afterend', svg);
+// style trực tiếp để thắng CSS cũ đang ẩn svg (#bot svg{opacity:0})
+img.nextElementSibling.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;opacity:1;overflow:visible;filter:drop-shadow(0 0 24px #8f86b866)';
 })();
 
 // Đổi "Xin chào ..." thành "Welcome" kiểu chữ góc cạnh, hiện từng chữ
