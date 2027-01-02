@@ -3,7 +3,7 @@
 const KEY = 'AIzaSyDM0rjjW38_rv8NgFnI8fLcdipHA4NIVJg';
 const DB = 'https://hcm123-7b533-default-rtdb.asia-southeast1.firebasedatabase.app';
 // Dán link /exec của Apps Script quên mật khẩu vào đây
-const QUEN = 'DAN_LINK_EXEC_VAO_DAY';
+const QUEN = 'https://script.google.com/macros/s/AKfycbx5QpYRKn6I6cFJ8J-JIFO46yyABaDEEEFHoO984S_TMYbgHS_SY0VS-Ilodjtur_FC/exec';
 const docAuth = () => { try { return JSON.parse(localStorage.getItem('hcmAuth')); } catch { return null; } };
 // Đã đăng xuất, hoặc còn tài khoản kiểu cũ: bắt đăng nhập lại
 if (!docAuth() || !localStorage.getItem('hcmUser')) {
