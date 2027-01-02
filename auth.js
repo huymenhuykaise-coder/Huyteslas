@@ -2,6 +2,8 @@
 (() => {
 const KEY = 'AIzaSyDM0rjjW38_rv8NgFnI8fLcdipHA4NIVJg';
 const DB = 'https://hcm123-7b533-default-rtdb.asia-southeast1.firebasedatabase.app';
+// Dán link /exec của Apps Script quên mật khẩu vào đây
+const QUEN = 'DAN_LINK_EXEC_VAO_DAY';
 const docAuth = () => { try { return JSON.parse(localStorage.getItem('hcmAuth')); } catch { return null; } };
 // Đã đăng xuất, hoặc còn tài khoản kiểu cũ: bắt đăng nhập lại
 if (!docAuth() || !localStorage.getItem('hcmUser')) {
@@ -59,8 +61,6 @@ addEventListener('load', async () => {
     };
     const o = $('login').elements.user;
     o.type = 'email'; o.placeholder = 'Gmail';
-    document.querySelectorAll('#reset .send, #reset input[name=code], #reset input[name=pass]').forEach(x => { x.required = false; x.hidden = true; });
-    $('reset').querySelector('button:not(.send)').textContent = 'Gửi link đổi mật khẩu';
     noi('login', async f => {
       const d = await goi('signInWithPassword', { email: f.user.value.trim(), password: f.pass.value, returnSecureToken: true });
       vao(d, d.displayName || d.email.split('@')[0]);
@@ -79,9 +79,25 @@ addEventListener('load', async () => {
       await goi('update', { idToken: d.idToken, displayName: ten });
       vao(d, ten);
     });
+    const quen = async data => {
+      const t = await (await goc(QUEN, { method: 'POST', body: new URLSearchParams(data) })).text();
+      if (t !== 'ok') throw new Error(t.startsWith('<') ? 'Apps Script bị lỗi, xem mục Số lần thực thi.' : t);
+    };
+    const gui = $('reset').querySelector('.send');
+    gui.onclick = async () => {
+      const o = $('reset').elements.email;
+      if (!o.value || !o.reportValidity()) return;
+      gui.disabled = true; $('msg').textContent = 'Đang gửi...';
+      try {
+        await quen({ action: 'send', email: o.value });
+        $('msg').textContent = 'Đã gửi mã, hãy xem Gmail (cả mục Spam).';
+      } catch (loi) { $('msg').textContent = loi.message; }
+      gui.disabled = false;
+    };
     noi('reset', async f => {
-      await goi('sendOobCode', { requestType: 'PASSWORD_RESET', email: f.email.value.trim() });
-      $('msg').textContent = 'Đã gửi, hãy xem Gmail (cả mục Spam).';
+      await quen({ action: 'reset', email: f.email.value, code: f.code.value, pass: f.pass.value });
+      $('reset').reset(); $('tabLogin').click();
+      $('msg').textContent = 'Đã đổi mật khẩu, mời đăng nhập.';
     });
     return;
   }
