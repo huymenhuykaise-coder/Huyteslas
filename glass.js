@@ -52,15 +52,27 @@ main h1{font-size:clamp(2rem,7vw,4rem)!important;font-weight:500;letter-spacing:
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .2s,box-shadow .2s}
 #games header .dock:hover{transform:translateY(-2px);box-shadow:inset 0 1px #ffffff55,0 8px 24px #8f86b880}
 #games header .dock:active{transform:scale(.93)}
+#games header .dock span{display:none}
 #games header .dock svg,#games header .dock img{width:24px!important;height:24px!important;margin:0!important}
 
 /* bảng Cài đặt */
 #settings{background:#17171be6!important;border:1px solid var(--line)!important;box-shadow:inset 0 1px #ffffff26,0 24px 70px #000c;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 #settings #logout{background:#d93a45!important;border:0!important;color:#fff!important}
+
+/* lời chào kính tròn */
+#hello{top:max(8px,3.5vh)!important;left:50%!important;right:auto!important;width:max-content;max-width:calc(100vw - 32px);translate:-50% 0;margin:0;padding:min(16px,1.6vh) 36px!important;
+  font-family:'Baloo 2',ui-rounded,system-ui,sans-serif;font-weight:700;font-size:clamp(1.4rem,4vw,2.4rem)!important;line-height:1.35;color:#fff;text-align:center;overflow-wrap:anywhere;
+  text-shadow:0 0 18px #ffffff80,0 3px 8px #000;border:1px solid #ffffff3d;border-radius:999px;
+  background:linear-gradient(165deg,#ffffff30,#ffffff0a 45%,#ffffff17);
+  box-shadow:inset 0 2px 1px #ffffff59,inset 0 -8px 18px #ffffff12,0 20px 45px #000c,0 0 45px #ffffff1f;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:chao .7s cubic-bezier(.2,.9,.3,1.5) backwards}
+@keyframes chao{from{opacity:0;scale:.7}}
+@media(prefers-reduced-motion:reduce){#hello{animation:none}}
 `;
 const style = document.createElement('style');
 style.textContent = css;
 document.head.append(style);
+document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700&display=swap">');
 
 const bg = document.createElement('div');
 bg.id = 'shards';
