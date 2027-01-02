@@ -79,6 +79,16 @@ button:active{transform:translateY(0) scale(.96);transition-duration:.08s}
 @keyframes hien{from{opacity:0;translate:0 14px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<style>
+#tune,#pub{padding:12px}
+dialog{width:min(90vw,340px);padding:22px;color:#f2f2f2;text-align:center;border:1px solid #ffffff33;border-radius:26px;background:#161618ee;box-shadow:inset 0 1px #ffffff40,0 30px 80px #000;animation:hien .35s}
+dialog::backdrop{background:#000a;backdrop-filter:blur(6px)}
+dialog input:not([type=file]){width:100%;margin:12px 0;padding:12px 16px;border-radius:999px;border:1px solid #ffffff33;background:#000;color:#fff;font:16px system-ui}
+dialog button{width:100%;margin-top:8px;padding:11px}
+#avt{width:96px;height:96px;border-radius:50%;object-fit:cover;background:#ffffff14;border:1px solid #ffffff40}
+body.play{grid-template:"zoom" auto "view" minmax(0,1fr)/minmax(0,1fr)}
+body.play :is(#top,#left,#bar){display:none}
+</style>
 </head>
 <body>
 <div id="top">
@@ -98,7 +108,16 @@ button:active{transform:translateY(0) scale(.96);transition-duration:.08s}
 </div>
 <div id="left"><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Nhập lệnh"></textarea><div id="files"></div></div>
 <iframe id="view" sandbox="allow-scripts" title="Màn hình game"></iframe>
-<div id="bar"><button id="save">Lưu</button><button id="run">▶ Chạy</button></div>
+<div id="bar"><button id="save">Lưu</button><button id="run">▶ Chạy</button><button id="tune">Tinh chỉnh</button><button id="pub" hidden>Xuất bản</button></div>
+<dialog id="box" aria-label="Tinh chỉnh">
+  <h3>Tinh chỉnh</h3>
+  <img id="avt" alt="Ảnh đại diện game">
+  <input id="avtFile" type="file" accept="image/*" hidden>
+  <button id="pick">Thêm ảnh đại diện</button>
+  <input id="name" maxlength="40" placeholder="Tên trò chơi" aria-label="Tên trò chơi">
+  <button id="done">Xong</button>
+  <button id="fresh">Bắt đầu game mới</button>
+</dialog>
 <script>
 const user = localStorage.getItem('hcmUser');
 if (!user) location.replace('index.html');
@@ -312,6 +331,43 @@ $('view').onload = guiZoom;
 $('out').onclick = () => { $('z').stepDown(); guiZoom(); };
 $('in').onclick = () => { $('z').stepUp(); guiZoom(); };
 $('back').onclick = () => location.href = 'home.html';
+// Tinh chỉnh và xuất bản
+const GAMES = 'hcmGames';
+const doc = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+let meta = doc(KEY + ':meta', {});
+const ghiMeta = () => { meta.id ||= Date.now().toString(36); try { localStorage.setItem(KEY + ':meta', JSON.stringify(meta)); } catch { $('msg').textContent = 'Bộ nhớ đầy.'; } };
+const veMeta = () => { $('name').value = meta.name || ''; meta.avt ? $('avt').src = meta.avt : $('avt').removeAttribute('src'); };
+$('tune').onclick = () => { veMeta(); $('box').showModal(); };
+$('pick').onclick = () => $('avtFile').click();
+$('avtFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const img = await createImageBitmap(f), c = document.createElement('canvas'), n = Math.min(img.width, img.height);
+    c.width = c.height = 192;
+    c.getContext('2d').drawImage(img, (img.width - n) / 2, (img.height - n) / 2, n, n, 0, 0, 192, 192);
+    meta.avt = c.toDataURL('image/jpeg', .85); $('avt').src = meta.avt; ghiMeta();
+  } catch { $('msg').textContent = 'Không đọc được ảnh.'; }
+  e.target.value = '';
+};
+$('name').oninput = () => { meta.name = $('name').value; ghiMeta(); };
+$('done').onclick = () => $('box').close();
+$('fresh').onclick = () => { meta = {}; ghiMeta(); veMeta(); $('pub').hidden = true; $('code').value = mau[lang]; $('box').close(); $('msg').textContent = 'Game mới.'; };
+$('save').addEventListener('click', () => { if ($('msg').textContent === 'Đã lưu.') $('pub').hidden = false; });
+$('pub').onclick = () => {
+  if (!meta.name?.trim()) { $('msg').textContent = 'Hãy đặt tên game.'; return $('tune').click(); }
+  ghiMeta();
+  const ds = doc(GAMES, []).filter(g => g.id !== meta.id);
+  ds.unshift({ id: meta.id, owner: user, name: meta.name.trim(), avt: meta.avt || '', lang, code: $('code').value, anh });
+  try { localStorage.setItem(GAMES, JSON.stringify(ds)); $('msg').textContent = 'Đã xuất bản lên trang chủ.'; }
+  catch { $('msg').textContent = 'Bộ nhớ đầy, chưa xuất bản.'; }
+};
+
+// studio.html?play=... là màn hình chơi game
+const choi = doc(GAMES, []).find(g => g.id === new URLSearchParams(location.search).get('play'));
+if (choi) {
+  document.body.classList.add('play'); document.title = choi.name;
+  lang = choi.lang; anh = choi.anh || {}; $('code').value = choi.code;
+}
 chay();
 </script>
 </body>
