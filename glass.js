@@ -121,19 +121,37 @@ if (header) {
 }
 
 // Game đã xuất bản và mục "Trò chơi của tôi"
-const doc = () => { try { return JSON.parse(localStorage.getItem('hcmGames')) || []; } catch { return []; } };
+// Firebase Realtime Database (tự dò đúng vùng của dự án)
+const HOSTS = ['https://teslasling12345-default-rtdb.asia-southeast1.firebasedatabase.app', 'https://teslasling12345-default-rtdb.firebaseio.com'];
+let host;
+const api = async (path, opt) => {
+  for (const h of host ? [host] : HOSTS) {
+    const r = await fetch(h + '/' + path + '.json', opt).catch(() => null);
+    if (!r || r.status === 404) continue;
+    host = h;
+    if (!r.ok) throw new Error(r.status === 401 ? 'Firebase chặn quyền, hãy kiểm tra tab Rules.' : 'Firebase báo lỗi ' + r.status);
+    return r.json();
+  }
+  throw new Error('Không kết nối được Firebase.');
+};
+const uid = localStorage.getItem('hcmUid') || Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+localStorage.setItem('hcmUid', uid);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-const ava = g => { const e = el(g.avt ? 'img' : 'span', 'ava', g.avt ? '' : g.name[0].toUpperCase()); if (g.avt) { e.src = g.avt; e.alt = ''; } return e; };
+const ava = g => { const ok = String(g.avt).startsWith('data:image/'); const e = el(ok ? 'img' : 'span', 'ava', ok ? '' : String(g.name)[0].toUpperCase()); if (ok) { e.src = g.avt; e.alt = ''; } return e; };
 const list = document.getElementById('list');
-const veList = () => {
-  const ds = doc();
-  list.replaceChildren(...ds.map(g => {
-    const b = el('button', 'game'); b.dataset.name = g.name;
+let games = [];
+const veList = async () => {
+  let loi = '';
+  try { games = Object.entries(await api('games') || {}).map(([id, g]) => ({ ...g, id })).filter(g => g.name && g.code).reverse(); }
+  catch (e) { loi = e.message; }
+  list.replaceChildren(...games.map(g => {
+    const b = el('button', 'game'); b.dataset.name = String(g.name);
     b.append(ava(g), el('strong', '', g.name), el('small', '', g.owner));
     b.onclick = () => location.href = 'studio.html?play=' + encodeURIComponent(g.id);
     return b;
   }));
   document.getElementById('search').dispatchEvent(new Event('input'));
+  if (loi) document.getElementById('empty').textContent = loi;
 };
 if (list) addEventListener('DOMContentLoaded', () => {
   veList(); addEventListener('pageshow', veList);
@@ -142,13 +160,16 @@ if (list) addEventListener('DOMContentLoaded', () => {
   mine.id = 'mine'; mine.hidden = true; sure.id = 'sure';
   out.before(open, mine); document.body.append(sure);
   const veMine = () => {
-    const ds = doc().filter(g => g.owner === localStorage.getItem('hcmUser'));
+    const ds = games.filter(g => g.uid === uid);
     mine.replaceChildren(...(ds.length ? ds.map(g => {
       const row = el('div', 'row'), x = el('button', '', 'Xóa');
       x.onclick = () => {
         const no = el('button', '', 'Hủy'), yes = el('button', 'del', 'Xóa');
         no.onclick = () => sure.close();
-        yes.onclick = () => { localStorage.setItem('hcmGames', JSON.stringify(doc().filter(i => i.id !== g.id))); sure.close(); veMine(); veList(); };
+        yes.onclick = async () => {
+          try { await api('games/' + encodeURIComponent(g.id), { method: 'DELETE' }); await veList(); sure.close(); veMine(); }
+          catch (e) { sure.querySelector('p').textContent = e.message; }
+        };
         sure.replaceChildren(el('p', '', `Bạn có chắc chắn muốn xóa “${g.name}” không?`), no, yes);
         sure.showModal();
       };
@@ -156,7 +177,7 @@ if (list) addEventListener('DOMContentLoaded', () => {
       return row;
     }) : [el('p', '', 'Bạn chưa xuất bản game nào.')]));
   };
-  open.onclick = () => { mine.hidden = !mine.hidden; veMine(); };
+  open.onclick = async () => { mine.hidden = !mine.hidden; if (!mine.hidden) { await veList(); veMine(); } };
 });
 // Cùng kiểu cắt 5 mảng như file gốc, các điểm nối trôi chậm
 const draw = t => {
